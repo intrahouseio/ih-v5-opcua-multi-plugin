@@ -1,0 +1,14 @@
+{
+  "buffertime": "Буфер обмена, мс",
+  "use_system_ts": "Использовать системное время для метки времени",
+  "auth_type": "Способ аутентификации",
+  "userName": "Логин",
+  "password": "Пароль",  
+  "securityPolicy": "Политика безопасности",
+  "messageSecurityMode": "Режим безопасности",
+  "NewNode": "Новый узел",
+  "NewFolder": "Новая папка",
+  "NewChannel": "Новый канал",
+  "trust_server_cert": "Доверять сертификату сервера",
+  "applicationUri": "Application URI (должен совпадать с сертификатом)"
+}

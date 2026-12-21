@@ -1,0 +1,67 @@
+{
+  "name": "opcua-multi",
+  "module": "index.js",
+  "single": 0,
+  "restartOnChannelsChange": 0,
+  "innerId": 1,
+  "linkChstatus": 1,
+
+  "share_node_folder_fields": [
+    "endpointUrl",
+    "use_redundancy",
+    "redundancy_endpointUrl",
+    "auth_type",
+    "userName",
+    "password",
+    "securityPolicy",
+    "messageSecurityMode",   
+    "maxVariablesSub",
+    "requestedPublishingInterval",
+    "requestedLifetimeCount",
+    "requestedMaxKeepAliveCount",
+    "maxNotificationsPerPublish",
+    "priority",
+    "maxVariablesMon",
+    "samplingInterval",
+    "queueSize",
+    "discardOldest",
+    "trust_server_cert",
+    "applicationUri"
+  ],
+
+  "channel_folder_popup": {
+    "add": [
+      { "id": "folder", "title": "$NewFolder" },
+      { "id": "channel_node_folder", "title": "$NewNode" },
+      { "id": "channel", "title": "$NewChannel" }
+    ],
+    "browse": { "variant": "subtree" },
+    "copypaste": true,
+    "delete": true
+  },
+
+  "default_channel_node_folder": {
+    "foldertype": "node",
+    "title": "$NewNode",
+    "endpointUrl": "opc.tcp://localhost:4334",
+    "use_redundancy": 0,
+    "redundancy_endpointUrl": "",
+    "auth_type": "Anonymous",
+    "userName": "admin",
+    "password": "password",
+    "securityPolicy": "None",
+    "messageSecurityMode": "None",    
+    "maxVariablesSub": 4000,
+    "requestedPublishingInterval": 1000,
+    "requestedLifetimeCount": 100,
+    "requestedMaxKeepAliveCount": 10,
+    "maxNotificationsPerPublish": 100,
+    "priority": 10,
+    "maxVariablesMon": 100,
+    "samplingInterval": 100,
+    "queueSize": 10,
+    "discardOldest": 1,
+    "trust_server_cert": 1,
+    "applicationUri": ""
+  }
+}

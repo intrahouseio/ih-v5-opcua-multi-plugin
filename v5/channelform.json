@@ -1,0 +1,32 @@
+{
+  "grid": [
+    { "id": "p1", "xs": 6, "class": "main", "table": "devhard" },
+    { "id": "p2", "xs": 6, "class": "main", "table": "devhard" },
+    { "id": "ptest", "xs": 12, "class": "main", "table": "devhard", "hide": "!data.p2.w" }
+  ],
+  "spacing": 4,
+  "p1": [
+    { "prop": "title", "title": "Name", "type": "input" },
+    { "prop": "devpropname", "title": "Свойство для привязки", "type": "input" },
+    { "prop": "chan", "title": "Node ID", "type": "input" },
+    { "prop": "dataType", "title": "Data type", "type": "input" }
+  ],
+  "p2": [
+    { "prop": "r", "title": "Read", "type": "cb", "default": 1, "hide": "data.p1.dataType === 'Method' || data.dataType === 'Method'" },
+    { "prop": "calc", "title": "Формула расчета входного значения", "type": "input", "hide": "!data.p2.r || data.p1.dataType === 'Method' || data.dataType === 'Method'" },
+    
+    { "prop": "w", "title": "Write", "type": "cb", "default": 0 },
+    { "prop": "calc_out", "title": "Формула расчета выходного значения", "type": "input", "hide": "!data.p2.w" }
+  ],
+  "ptest": [
+    { "prop": "header_testwrite", "title": "Тест записи", "type": "header" },
+    { "prop": "testValue", "title": "Записать значение", "type": "input" },
+    {
+      "prop": "writeButton",
+      "title": "Записать",
+      "type": "button",
+      "command": "writetochannel",
+      "param": "write"
+    }
+  ]
+}

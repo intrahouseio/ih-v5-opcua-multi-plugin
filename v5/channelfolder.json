@@ -1,0 +1,50 @@
+{
+  "grid": [
+    { "id": "p1", "xs": 6, "class": "main", "table": "devhard" },
+    { "id": "p2", "xs": 6, "class": "main", "table": "devhard" },
+    { "id": "p3", "xs": 6, "class": "main", "table": "devhard" },
+    { "id": "p4", "xs": 6, "class": "main", "table": "devhard" }
+  ],
+  "spacing": 4,
+  "p1": [
+    { "prop": "title", "title": "$Name", "type": "input" },
+    { "prop": "foldertype", "title": "", "type": "text", "hide": "1==1" },
+    { "prop": "endpointUrl", "title": "Endpoint URL", "type": "input", "default": "opc.tcp://localhost:4840" }
+  ],
+  "p2": [
+    { "prop": "auth_type", "title": "$auth_type", "type": "droplist", "data": [{"id": "Anonymous", "title": "Anonymous"}, {"id": "UserName", "title": "Username"}, {"id": "Certificate", "title": "Certificate"}], "default": "Anonymous" },
+    { "prop": "userName", "title": "$userName", "type": "input", "default": "admin", "hide": "data.p2.auth_type.id !== 'UserName'" },
+    { "prop": "password", "title": "$password", "type": "password", "default": "password", "hide": "data.p2.auth_type.id !== 'UserName'" },
+    {
+      "prop": "securityPolicy",
+      "title": "$securityPolicy",
+      "type": "droplist",
+      "data": [
+        { "id": "None", "title": "None" },
+        { "id": "Basic128Rsa15", "title": "Basic128Rsa15 (устар.)" },
+        { "id": "Basic256", "title": "Basic256 (устар.)" },
+        { "id": "Basic256Sha256", "title": "Basic256Sha256" },
+        { "id": "Aes128_Sha256_RsaOaep", "title": "Aes128_Sha256_RsaOaep" },
+        { "id": "Aes256_Sha256_RsaPss", "title": "Aes256_Sha256_RsaPss" }
+      ],
+      "default": "None"
+    },
+    { "prop": "messageSecurityMode", "title": "$messageSecurityMode", "type": "droplist", "data": [{"id": "None", "title": "None"}, {"id": "Sign", "title": "Sign", "hide": "data.p2.securityPolicy.id == 'None'"}, {"id": "SignAndEncrypt", "title": "SignAndEncrypt", "hide": "data.p2.securityPolicy.id == 'None'"}], "default": "None" },
+    { "prop": "trust_server_cert", "title": "$trust_server_cert", "type": "cb", "default": 1, "hide": "data.p2.securityPolicy.id === 'None' && data.p2.auth_type.id !== 'Certificate'" },
+    { "prop": "applicationUri", "title": "$applicationUri", "type": "input", "default": "", "hide": "1==1" }    
+  ],
+  "p3": [
+    { "prop": "maxVariablesSub", "title": "Max Variables Per Subscription", "type": "number", "default": 4000 },
+    { "prop": "requestedPublishingInterval", "title": "Requested Publishing Interval", "type": "number", "default": 1000 },
+    { "prop": "requestedLifetimeCount", "title": "Requested Lifetime Count", "type": "number", "default": 100 },
+    { "prop": "requestedMaxKeepAliveCount", "title": "Requested Max KeepAlive Count", "type": "number", "default": 10 },
+    { "prop": "maxNotificationsPerPublish", "title": "Max Notifications Per Publish", "type": "number", "default": 100 },
+    { "prop": "priority", "title": "Priority", "type": "number", "default": 10 }
+  ],
+  "p4": [
+    { "prop": "maxVariablesMon", "title": "Max Variables Per Monitor Group", "type": "number", "default": 100 },
+    { "prop": "samplingInterval", "title": "Sampling Interval", "type": "number", "default": 100 },
+    { "prop": "queueSize", "title": "Queue Size", "type": "number", "default": 10 },
+    { "prop": "discardOldest", "title": "Discard Oldest", "type": "cb", "default": 1 }
+  ]
+}

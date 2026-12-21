@@ -1,0 +1,14 @@
+{
+  "buffertime": "Buffer time, ms",
+  "use_system_ts": "Use system time for ts",
+  "auth_type": "Authentication type",
+  "userName": "User name",
+  "password": "Password",  
+  "securityPolicy": "Security policy",
+  "messageSecurityMode": "Message security mode",
+  "NewNode": "New node",
+  "NewFolder": "New folder",
+  "NewChannel": "New channel",
+  "trust_server_cert": "Trust server certificate",
+  "applicationUri": "Application URI (must match certificate)"
+}

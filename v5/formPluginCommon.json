@@ -1,0 +1,23 @@
+{
+  "grid": [
+    { "id": "p1", "xs": 6, "class": "main", "table": "units" },
+    { "id": "p2", "xs": 6, "class": "main", "table": "units" }
+  ],
+  "spacing": 10,
+  "p1": [
+    {
+      "prop": "buffertime",
+      "title": "$buffertime",
+      "type": "number",
+      "default": 500
+    }
+  ],
+  "p2": [
+    {
+      "prop": "use_system_ts",
+      "title": "$use_system_ts",
+      "type": "cb",
+      "default": 0
+    }
+  ]
+}

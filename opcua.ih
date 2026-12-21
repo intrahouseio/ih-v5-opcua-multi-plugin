@@ -1,0 +1,6 @@
+{
+  "id": "opcua-multi",
+  "description": "OPC UA multi-client",
+  "cross": true,
+  "version": "5.0.0"
+}
