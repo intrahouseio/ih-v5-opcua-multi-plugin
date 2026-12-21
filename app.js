@@ -1,6 +1,7 @@
 const util = require("util");
 const certmanager = require('./lib/certmanager');
 const os = require('os');
+const path = require('path');
 
 let OPCUAClient;
 try {
@@ -342,7 +343,11 @@ function processRawNodes(rawNodes, deviceId, parentId) {
 
         if (needsClientCert) {
             try {
-                const pluginbasepath = (plugin.opt.pluginbasepath || '') + '/' + (plugin.opt.id || 'unit');
+                //const pluginbasepath = (plugin.opt.pluginbasepath || '') + '/' + (plugin.opt.id || 'unit');
+                const pluginbasepath = (plugin.opt.pluginbasepath &&
+                        plugin.opt.pluginbasepath !== 'undefined')
+                        ? plugin.opt.pluginbasepath + '/' + (plugin.opt.id || 'unit')
+                        : path.dirname(__filename);   // __filename = <plugin>/app.js, dirname = <plugin>
                 const cm = await certmanager.start(plugin, pluginbasepath);
                 connParams.certPath = cm.certificateFile;   // PEM (OpenSSL прочитает)
                 connParams.keyPath = cm.privateKeyFile;     // PEM
