@@ -5,7 +5,7 @@ const path = require('path');
 
 let OPCUAClient;
 try {
-    ({ OPCUAClient } = require('ih-libopcua-node'));
+    ({ OPCUAClient } = require('@amigo9090/ih-libopcua-node'));
 } catch (err) {
     throw new Error(`Failed to load native addon 'ih-libopcua-node': ${err.message}`);
 }
