@@ -530,7 +530,9 @@ function processRawNodes(rawNodes, deviceId, parentId) {
                     nodeClass: 1,
                     parentId: 'RootFolder',
                     foldertype: 'node',
-                    children: [] 
+                    nodeId: 'ns=0;i=84',   // ← RootFolder OPC UA — с него начинаем browse
+                    deviceId: n.id,        // ← ID сервера-узла, к которому привязан клиент
+                    children: []
                 }))
             };
             plugin.send({ type: 'scan', op: 'list', data: [root], uuid: scanObj.uuid });
@@ -570,7 +572,19 @@ function processRawNodes(rawNodes, deviceId, parentId) {
             const deviceId = scanObj.parent.deviceId;
             const originalTitle = scanObj.parent.title;
 
-            if (!realNodeId || !deviceId) return;
+            if (!realNodeId || !deviceId) {
+                // Fallback: если parent — серверный узел, ищем его в текущем списке узлов
+                const currentData = await getCurrentData();
+                const currentNodes = findNodes(currentData);
+                const parentNode = currentNodes.find(n => n.id === parentId);
+                if (!parentNode) {
+                    plugin.log(`Scanexpand: cannot resolve parent ${parentId} (no nodeId/deviceId)`, 2);
+                    return;
+                }
+                realNodeId = 'ns=0;i=84';
+                deviceId = parentNode.id;
+                await connectNode(parentNode);
+            }
 
             const client = clients[deviceId];
             if (!client) return;
