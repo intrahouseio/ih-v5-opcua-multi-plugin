@@ -507,6 +507,9 @@ function processRawNodes(rawNodes, deviceId, parentId) {
         if (!scanObj || scanObj.stop) return;
         plugin.log(`Scan requested: subnode=${scanObj.subnode}, uuid=${scanObj.uuid}`, 1);
 
+        tryRegisterExpand();
+        plugin.log(`onScanexpand currently available: ${!!plugin.onScanexpand}, registered: ${expandRegistered}`, 1);
+
         const currentData = await getCurrentData();
         const currentNodes = findNodes(currentData);
 
@@ -521,27 +524,43 @@ function processRawNodes(rawNodes, deviceId, parentId) {
         // targetNode найден
         plugin.log(`onScan: targetNode=${targetNode ? targetNode.id : 'none'} (subnode=${scanObj.subnode})`, 1);
 
-        if (!targetNode) {
-            const root = {
-                id: 'RootFolder',
-                title: 'OPC UA Servers',
+            if (!targetNode) {
+        const serverNodes = [];
+        for (const n of currentNodes) {
+            let children = [];
+            const client = clients[n.id];
+            if (client) {
+                try {
+                    const rawNodes = client.browse('ns=0;i=84');
+                    children = processRawNodes(rawNodes, n.id, n.id);
+                    plugin.log(`onScan: preloaded ${children.length} children for server ${n.id}`, 1);
+                } catch (e) {
+                    plugin.log(`onScan: preload error for ${n.id}: ${e.message}`, 2);
+                }
+            }
+            serverNodes.push({
+                id: n.id,
+                title: n.title || n.endpointUrl || n.id,
                 nodeClass: 1,
-                parentId: '',
-                children: currentNodes.map(n => ({
-                    id: n.id,
-                    title: n.title || n.endpointUrl || n.id,
-                    nodeClass: 1,
-                    parentId: 'RootFolder',
-                    foldertype: 'node',
-                    nodeId: 'ns=0;i=84',   // ← RootFolder OPC UA — с него начинаем browse
-                    deviceId: n.id,        // ← ID сервера-узла, к которому привязан клиент
-                    children: []
-                }))
-            };
-            plugin.send({ type: 'scan', op: 'list', data: [root], uuid: scanObj.uuid });
-            plugin.log(`onScan: sent RootFolder with ${root.children.length} server(s)`, 1);
-            return;
+                parentId: 'RootFolder',
+                foldertype: 'node',
+                nodeId: 'ns=0;i=84',
+                deviceId: n.id,
+                children: children   // ← предзагруженные дети!
+            });
         }
+
+        const root = {
+            id: 'RootFolder',
+            title: 'OPC UA Servers',
+            nodeClass: 1,
+            parentId: '',
+            children: serverNodes
+        };
+        plugin.send({ type: 'scan', op: 'list', data: [root], uuid: scanObj.uuid });
+        plugin.log(`onScan: sent RootFolder with ${serverNodes.length} server(s), preloaded`, 1);
+        return;
+    }
 
         const client = clients[targetNode.id];
         if (!client) { plugin.log(`Scan: no client for node ${targetNode.id}`, 1); return; }
@@ -571,65 +590,52 @@ function processRawNodes(rawNodes, deviceId, parentId) {
         plugin.log(`plugin.onScanexpand type = ${typeof plugin.onScanexpand}`, 1);
         if (plugin.onScanexpand) {
             plugin.onScanexpand(async (scanObj) => {
-                if (!scanObj || !scanObj.parent) {
-                    plugin.log('onScanexpand: no parent', 2);
-                    return;
-                }
+                let expandRegistered = false;
+                const expandHandler = async (scanObj) => {
+                plugin.log(`onScanexpand called: parent=${JSON.stringify(scanObj && scanObj.parent ? scanObj.parent.id : null)}`, 1);
+                if (!scanObj || !scanObj.parent) return;
 
                 const parentId = scanObj.parent.id;
                 const originalTitle = scanObj.parent.title;
                 let realNodeId = scanObj.parent.nodeId;
                 let deviceId = scanObj.parent.deviceId;
 
-                plugin.log(`onScanexpand called: parentId=${parentId}, nodeId=${realNodeId}, deviceId=${deviceId}, title=${originalTitle}`, 1);
-
-                // Fallback: если IntraSCADA 5.17 не сохранила кастомные поля — выводим из parent.id
+                // Fallback: вывести deviceId и realNodeId из parentId
                 if (!deviceId && parentId) {
                     if (realNodeId && parentId.endsWith('_' + realNodeId)) {
-                        // parentId = deviceId + "_" + nodeId
                         deviceId = parentId.slice(0, -(realNodeId.length + 1));
                     } else if (parentId.includes('_ns=')) {
                         const idx = parentId.indexOf('_ns=');
                         deviceId = parentId.substring(0, idx);
                         if (!realNodeId) realNodeId = parentId.substring(idx + 1);
                     } else {
-                        // это id серверного узла: id = deviceId, nodeId = RootFolder
                         deviceId = parentId;
                         if (!realNodeId) realNodeId = 'ns=0;i=84';
                     }
                 }
-                // Fallback для nodeId серверного узла
                 if (!realNodeId) realNodeId = 'ns=0;i=84';
 
                 plugin.log(`onScanexpand resolved: realNodeId=${realNodeId}, deviceId=${deviceId}`, 1);
 
                 const client = clients[deviceId];
-                if (!client) {
-                    plugin.log(`onScanexpand: no client for device=${deviceId}`, 2);
-                    return;
-                }
+                if (!client) { plugin.log(`onScanexpand: no client for ${deviceId}`, 2); return; }
 
-                // Показываем Loading...
                 plugin.send({
                     type: 'scan', op: 'update',
                     data: { [parentId]: { title: originalTitle + ' (Loading...)' } },
                     scanid: 'root'
                 });
-
                 try {
                     const rawNodes = client.browse(realNodeId);
-                    plugin.log(`onScanexpand: browse(${realNodeId}) returned ${rawNodes ? rawNodes.length : 0} nodes`, 1);
+                    plugin.log(`onScanexpand: browse(${realNodeId}) → ${rawNodes ? rawNodes.length : 0} refs`, 1);
                     const children = processRawNodes(rawNodes, deviceId, parentId);
-                    plugin.log(`onScanexpand: sending ${children.length} children to parent ${parentId}`, 1);
+                    plugin.log(`onScanexpand: sending ${children.length} children to ${parentId}`, 1);
 
-                    // Возвращаем оригинальный title
                     plugin.send({
                         type: 'scan', op: 'update',
                         data: { [parentId]: { title: originalTitle } },
                         scanid: 'root'
                     });
-
-                    // Добавляем детей
                     plugin.send({
                         type: 'scan', op: 'add',
                         data: children,
@@ -644,7 +650,8 @@ function processRawNodes(rawNodes, deviceId, parentId) {
                         scanid: 'root'
                     });
                 }
-            });
+            }
+        });            
         } else {
             plugin.log('WARNING: plugin.onScanexpand is not defined — lazy expand will not work on this IntraSCADA version', 2);
         }
