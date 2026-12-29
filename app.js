@@ -68,8 +68,119 @@ module.exports = async function (plugin) {
 
     const clients = {};              // nodeId → OPCUAClient
     const nodeSubscriptions = {};    // nodeId → [{subId, groups:[...]}]
+    const connectionStatusChannels = {}; // nodeId → { id, chan }
+    const ensuringStatus = {};
     const subMap = {};               // `${nodeId}_${monId}` → { id, chanId, dataType }
     const sentNodes = new Set();
+
+    async function addChannelRecord(channel) {
+        // 1) если API умеет add
+        if (plugin.channels && typeof plugin.channels.add === 'function') {
+            try {
+                await plugin.channels.add(channel);
+                return true;
+            } catch (e) {
+                plugin.log(`channels.add error: ${e.message}`, 2);
+            }
+        }
+
+        // 2) стандартный для v5 путь: get -> push -> set(array)
+        if (plugin.channels && typeof plugin.channels.set === 'function') {
+            try {
+                const raw = (await plugin.channels.get()) || [];
+                const arr = Array.isArray(raw) ? raw.slice() : [];
+                if (!arr.some(c => (c._id || c.id) === (channel.id))) {
+                    arr.push(channel);
+                    await plugin.channels.set(arr);
+                }
+                return true;
+            } catch (e1) {
+                plugin.log(`channels.set(array) error: ${e1.message}`, 2);
+                // fallback: вдруг set принимает один объект
+                try {
+                    await plugin.channels.set(channel);
+                    return true;
+                } catch (e2) {
+                    plugin.log(`channels.set(single) error: ${e2.message}`, 2);
+                }
+            }
+        }
+
+        // 3) fallback через IPC
+        try {
+            plugin.send({ type: 'channels', op: 'add', data: [channel] });
+            return true;
+        } catch (e) {
+            plugin.log(`channels add fallback error: ${e.message}`, 2);
+        }
+        return false;
+    }
+
+        async function ensureConnectionStatusChannel(node) {
+        if (!node || !node.id) return null;
+        if (ensuringStatus[node.id]) return ensuringStatus[node.id];
+
+        ensuringStatus[node.id] = (async () => {
+            const channelId = `${node.id}_ConnectionStatus`;
+            const channelChan = channelId; // уникальный chan, не начинается с ns= — в OPC UA подписки не попадёт
+
+            const data = await getCurrentData();
+            const channels = findChannels(data);
+
+            const existing = channels.find(ch =>
+                ch.parent === node.id &&
+                (ch.id === channelId ||
+                 (ch.title === 'Connection Status' && ch.devpropname === 'Connection Status'))
+            );
+
+            if (existing) {
+                connectionStatusChannels[node.id] = {
+                    id: existing.id,
+                    chan: existing.chan || existing.id
+                };
+                return connectionStatusChannels[node.id];
+            }
+
+            const newChannel = {
+                id: channelId,
+                title: 'Connection Status',
+                chan: channelChan,
+                devpropname: 'Connection Status',
+                dataType: 'Integer',   // 1/0
+                r: 1,
+                w: 0,
+                parent: node.id,
+                did: node.id,
+                deviceId: node.id,
+                chstatus: 0
+            };
+
+            // важно: сохранить маппинг до set, чтобы onChange/события не потеряли его
+            connectionStatusChannels[node.id] = { id: channelId, chan: channelChan };
+
+            const ok = await addChannelRecord(newChannel);
+            if (ok) plugin.log(`Node ${node.id}: system channel 'Connection Status' added`, 1);
+            else    plugin.log(`Node ${node.id}: failed to add Connection Status channel`, 2);
+
+            return connectionStatusChannels[node.id];
+        })();
+
+        try { return await ensuringStatus[node.id]; }
+        finally { delete ensuringStatus[node.id]; }
+    }
+
+    function sendConnectionStatus(nodeId, connected) {
+        const ch = connectionStatusChannels[nodeId];
+        if (!ch) return;
+        toSend.push({
+            chanId: ch.chan,
+            id: ch.id,
+            value: connected ? 1 : 0,
+            chstatus: 0,
+            quality: 0,
+            ts: Date.now()
+        });
+    }
 
     async function getCurrentData() {
         const results = { nodes: [], channels: [], devhard: [] };
@@ -146,9 +257,33 @@ module.exports = async function (plugin) {
         return (event, data) => {
             try {
                 if (event === 'conn') {
-                    if (data.event === 'opened')   plugin.log(`Node ${nodeId}: connected`, 2);
-                    if (data.event === 'closed')   plugin.log(`Node ${nodeId}: disconnected`, 2);
-                    if (data.event === 'error')    plugin.log(`Node ${nodeId}: error ${data.reason}`, 2);
+                    if (data.event === 'opened') {
+                        plugin.log(`Node ${nodeId}: connected`, 2);
+                        sendConnectionStatus(nodeId, true);
+                    } else if (data.event === 'reconnected') {
+                        plugin.log(`Node ${nodeId}: RECONNECTED — rebuilding subscriptions`, 1);
+                        sendConnectionStatus(nodeId, true);
+
+                        nodeSubscriptions[nodeId] = [];
+                        for (const key of Object.keys(subMap)) {
+                            if (key.startsWith(`${nodeId}_`)) delete subMap[key];
+                        }
+                        (async () => {
+                            try {
+                                const curData = await getCurrentData();
+                                const node = findNodes(curData).find(n => n.id === nodeId);
+                                if (node) await setupSubscriptionsForNode(node);
+                            } catch (e) {
+                                plugin.log(`Reconnect rebuild error for ${nodeId}: ${e.message}`, 2);
+                            }
+                        })();
+                    } else if (data.event === 'closed') {
+                        plugin.log(`Node ${nodeId}: disconnected`, 2);
+                        sendConnectionStatus(nodeId, false);
+                    } else if (data.event === 'error') {
+                        plugin.log(`Node ${nodeId}: error ${data.reason}`, 2);
+                        sendConnectionStatus(nodeId, false);
+                    }
                 } else if (event === 'data') {
                     const { monitoredItemId, value, ts, quality, chstatus } = data;
                     const mapKey = `${nodeId}_${monitoredItemId}`;
@@ -175,7 +310,7 @@ module.exports = async function (plugin) {
                 plugin.log(`Callback error (node ${nodeId}): ${e.message}`, 2);
             }
         };
-    }
+    }  
 
     async function destroySubscriptions(nodeId) {
         const list = nodeSubscriptions[nodeId] || [];
@@ -428,8 +563,15 @@ module.exports = async function (plugin) {
     }
 
     async function connectAndSubscribe(node) {
+        await ensureConnectionStatusChannel(node);
+
         const client = await connectNode(node);
-        if (!client) return null;
+        if (!client) {
+            sendConnectionStatus(node.id, false);
+            return null;
+        }
+        sendConnectionStatus(node.id, true);
+
         if (!nodeSubscriptions[node.id] || nodeSubscriptions[node.id].length === 0) {
             try {
                 await setupSubscriptionsForNode(node);
@@ -692,8 +834,31 @@ module.exports = async function (plugin) {
             const data = await getCurrentData();
             const nodes = findNodes(data);
             for (const node of nodes) {
+                await ensureConnectionStatusChannel(node);
                 await connectNode(node);
                 await setupSubscriptionsForNode(node);
+            }
+        });
+    }
+
+    if (plugin.nodes && plugin.nodes.onChange) {
+        plugin.nodes.onChange(async () => {
+            plugin.log('Nodes changed', 1);
+            const data = await getCurrentData();
+            const nodes = findNodes(data);
+            for (const node of nodes) {
+                await connectAndSubscribe(node);
+            }
+        });
+    }
+
+    if (plugin.devhard && plugin.devhard.onChange) {
+        plugin.devhard.onChange(async () => {
+            plugin.log('Devhard changed', 1);
+            const data = await getCurrentData();
+            const nodes = findNodes(data);
+            for (const node of nodes) {
+                await connectAndSubscribe(node);
             }
         });
     }
