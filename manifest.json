@@ -14,7 +14,7 @@
     "userName",
     "password",
     "securityPolicy",
-    "messageSecurityMode",   
+    "messageSecurityMode",
     "maxVariablesSub",
     "requestedPublishingInterval",
     "requestedLifetimeCount",
@@ -50,7 +50,7 @@
     "userName": "admin",
     "password": "password",
     "securityPolicy": "None",
-    "messageSecurityMode": "None",    
+    "messageSecurityMode": "None",
     "maxVariablesSub": 4000,
     "requestedPublishingInterval": 1000,
     "requestedLifetimeCount": 100,
@@ -62,6 +62,16 @@
     "queueSize": 10,
     "discardOldest": 1,
     "trust_server_cert": 1,
-    "applicationUri": ""
+    "applicationUri": "",
+
+    "channels": [
+      { "r": 1, "title": "Connection Status", "syschan": 1 }
+    ]
+  },
+
+  "default_channel_sys": {
+    "r": 1,
+    "title": "Connection Status",
+    "syschan": 1
   }
 }
