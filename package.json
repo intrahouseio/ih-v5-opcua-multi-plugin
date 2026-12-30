@@ -1,6 +1,6 @@
 {
   "name": "opcua-multi",
-  "version": "5.0.2",
+  "version": "5.0.3",
   "description": "OPC UA multi-client plugin for IntraSCADA",
   "main": "index.js",
   "author": "Intra LLC",
